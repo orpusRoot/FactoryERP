@@ -14,7 +14,7 @@ Date: 2026-12-31
 | **Architecture** | ✅ Complete | 100% | All 8 C4/views + 10 ADRs done |
 | **Design System** | ✅ Complete | 100% | All 9 deliverables done |
 | **UX Design** | ✅ Complete | 100% | All 4 deliverables done |
-| **Foundation Validation (M0)** | 🔄 Ready to Start | 0% | 5 prototypes defined |
+| **Foundation Validation (M0)** | ⚠️ Blocked | 0% | 5 prototypes need fixes + Foundation Phase 0 |
 | **Implementation** | ⏳ Planned | 0% | R1-R5 planned |
 
 **Overall**: 42/43 discovery/planning tasks complete (98%)
@@ -83,18 +83,44 @@ Date: 2026-12-31
 
 ## Open Questions Requiring Decisions
 
-| # | Question | Impact | Urgency | Owner |
-|---|---|---|---|---|
-| Q1 | Font bundling: Noto Sans Arabic + Inter (OFL) | High | Before M0 | Product + Eng |
-| Q2 | Update mechanism: Opt-in check + Winget | High | Before R1 | Product |
-| Q3 | Clipboard format: Custom MIME + HTML fallback | Medium | Before R1 | Eng |
-| Q4 | Asset deduplication: Full (content-addressed) | Medium | Before R1 | Eng |
-| Q5 | Schema migration: Auto-backup + sequential | High | Before R1 | Eng |
-| Q6 | Arabic search: FTS5 + custom tokenizer | Medium | Before R4 | Eng |
-| Q7 | Pen pressure: Pointer Events only (M0) | High | Before M0 | Eng |
-| Q8 | Canvas virtualization: React Flow + custom LOD | High | Before M0 | Eng |
-| Q9 | Min Windows version: Win10 1903+ | Medium | Before M0 | Product |
-| Q10 | PDF annotation model: Overlay only (R4) | Medium | Before R4 | Product + Eng |
+| # | Question | Impact | Urgency | Owner | Status |
+|---|---|---|---|---|---|
+| Q1 | Font bundling: Noto Sans Arabic + Inter (OFL) | High | Before M0 | Product + Eng | 🔄 Resolved: Bundle both (OFL) |
+| Q2 | Update mechanism: Opt-in check + Winget | High | Before R1 | Product | ⏳ |
+| Q3 | Clipboard format: Custom MIME + HTML fallback | Medium | Before R1 | Eng | ⏳ |
+| Q4 | Asset deduplication: Full (content-addressed) | Medium | Before R1 | Eng | ⏳ |
+| Q5 | Schema migration: Auto-backup + sequential | High | Before R1 | Eng | ⏳ |
+| Q6 | Arabic search: FTS5 + custom tokenizer | Medium | Before R4 | Eng | ⏳ |
+| Q7 | Pen pressure: Pointer Events only (M0) | High | Before M0 | Eng | ✅ Resolved: Pointer Events |
+| Q8 | Canvas virtualization: React Flow + custom LOD | High | Before M0 | Eng | ✅ Resolved: React Flow built-in + LOD |
+| Q9 | Min Windows version: Win10 1903+ | Medium | Before M0 | Product | ✅ Resolved: Win10 1903+ |
+| Q10 | PDF annotation model: Overlay only (R4) | Medium | Before R4 | Product + Eng | ⏳ |
+
+---
+
+## M0 Readiness Review Findings (2026-12-31)
+
+**Status**: ⚠️ **BLOCKING ISSUES** - 5 prototype specs have implementation errors
+
+### Critical Issues by Prototype
+
+| Prototype | Blocking Issues |
+|---|---|
+| **Canvas Performance** | - Incorrect React Flow v12+ selector API usage<br>- Object pooling with `React.ReactElement` won't work<br>- LOD system not integrated with React Flow<br>- `performance.memory` / `getRSS()` unavailable in renderer |
+| **Arabic Editing** | - `detectDirection`, `shapedToSVGText`, `computeExportLayout` undefined<br>- Async worker + sync `shapeCache.get()` race condition<br>- `pdf-lib.drawGlyphs` doesn't exist<br>- Tiptap integration but Tiptap out of scope |
+| **SQLite Autosave** | - `db` reference missing in AutosaveWriter<br>- `debounceTimers` used before declaration<br>- `executeOperation` not defined in class<br>- `window.onePillar.invoke` preload API undefined |
+| **Crash Recovery** | - `currentBoardId`, `executeOperation`, `hashData` undefined<br>- `restoreFromSnapshot`, `restoreFromBackup` not implemented<br>- `fs.sync()` doesn't exist<br>- Test helpers (`waitForReady`, `invoke`, `spawnApp`) undefined |
+| **Export Rendering** | - 20+ functions used but not defined<br>- `pdf-lib.drawSVGPath`, `drawGlyphs` don't exist<br>- `layout` out of scope in `drawConnectorPDF`<br>- No font subsetting implementation |
+
+### Cross-Cutting Missing Foundation
+1. No monorepo structure
+2. No Electron app skeleton
+3. No shared types package (`@onepillar/domain`)
+4. No design token build pipeline
+5. No CI/CD pipeline
+6. No preload IPC contracts
+
+**Action**: Created `M0_EXECUTION_PLAN.md` with Phase 0 Foundation (2 weeks) + corrected parallel workstreams (4 weeks) + integration (2 weeks).
 
 ---
 
@@ -115,15 +141,29 @@ Date: 2026-12-31
 
 ## Next Actions (Priority Order)
 
-### Immediate (Start M0)
-1. [ ] **Decision**: Confirm font bundling (Q1) and min Windows version (Q9)
-2. [ ] **Decision**: Confirm pen pressure approach (Q7) and canvas virtualization (Q8)
-3. [ ] **Setup**: Initialize monorepo with Electron + React + Vite + TypeScript
-4. [ ] **Prototype M0.1**: Canvas performance (React Flow + 5k nodes)
-5. [ ] **Prototype M0.2**: Arabic editing (fonts + BiDi + HarfBuzz)
-6. [ ] **Prototype M0.3**: SQLite autosave (WAL + writer queue)
-7. [ ] **Prototype M0.4**: Crash recovery (chaos tests)
-8. [ ] **Prototype M0.5**: Export rendering (PNG/SVG/PDF)
+### Phase 0: Foundation (Week 1-2) — SEQUENTIAL, REQUIRED
+1. [ ] **F0.1**: Initialize monorepo with npm workspaces
+2. [ ] **F0.2**: Configure TypeScript (strict, project refs)
+3. [ ] **F0.3**: Set up Vite (renderer) + esbuild (main/preload)
+4. [ ] **F0.4**: Electron security config (CSP, sandbox, context isolation)
+5. [ ] **F0.5**: Create `@onepillar/domain` package (types, Zod schemas)
+6. [ ] **F0.6**: Create `@onepillar/design-tokens` package (build script)
+7. [ ] **F0.7**: Design token build pipeline (JSON → CSS vars + TS)
+8. [ ] **F0.8**: Preload IPC contract definitions
+9. [ ] **F0.9**: CI/CD pipeline (typecheck, test, build)
+
+### Phase 1: Parallel Prototypes (Week 2-6) — PARALLEL WHERE SAFE
+10. [ ] **WS-1**: Canvas Performance (4 weeks) - isolated worktree
+11. [ ] **WS-2**: Arabic Editing (4 weeks) - isolated worktree
+12. [ ] **WS-3**: SQLite Autosave + Crash Recovery (4 weeks) - isolated worktree
+13. [ ] **WS-4**: Export Rendering (4 weeks, starts Week 3) - isolated worktree
+
+### Phase 2: Integration & Validation (Week 6-8)
+14. [ ] **V1**: Run all benchmarks on target hardware
+15. [ ] **V2**: Cross-prototype integration tests
+16. [ ] **V3**: Chaos test suite execution
+17. [ ] **V4**: Visual regression baseline capture
+18. [ ] **V5**: Go/No-go decision documentation
 
 ### Week 1-2 (M0 Sprint 1)
 - [ ] Monorepo setup with workspaces

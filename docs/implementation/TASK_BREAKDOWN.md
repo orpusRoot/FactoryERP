@@ -19,23 +19,111 @@ Each task has:
 
 ---
 
-## M0: Technical Validation (Weeks 1-8)
+## Phase 0: Foundation (Weeks 1-2) — SEQUENTIAL, REQUIRED
 
-### M0.1: Canvas Performance Prototype
+### F0: Monorepo & Core Infrastructure
 
 | ID | Title | Type | Priority | Est. | Deps | Acceptance |
 |---|---|---|---|---|---|---|
-| M0.1.1 | Set up React Flow + TypeScript + Vite prototype | prototype | P0 | 3 | - | App renders 100 nodes |
-| M0.1.2 | Implement custom node types (sticky, shape, frame) | prototype | P0 | 3 | M0.1.1 | Nodes render, selectable |
-| M0.1.3 | Implement custom edge types (straight, elbow, curved) | prototype | P0 | 2 | M0.1.1 | Edges connect, route |
-| M0.1.4 | Add viewport culling + LOD system | prototype | P0 | 3 | M0.1.1 | Only visible nodes mount |
-| M0.1.5 | Implement spatial index (R-tree) | prototype | P0 | 2 | M0.1.1 | Viewport query <1ms |
-| M0.1.6 | Add object pooling for node components | prototype | P1 | 2 | M0.1.2 | GC pressure reduced |
-| M0.1.7 | Benchmark: Mount 5k nodes | test | P0 | 1 | M0.1.1-M0.1.5 | <2s |
-| M0.1.8 | Benchmark: Pan/zoom 1k & 5k | test | P0 | 2 | M0.1.1-M0.1.5 | ≥60fps@1k, ≥30fps@5k |
-| M0.1.9 | Benchmark: Drag single node at 5k | test | P0 | 1 | M0.1.1-M0.1.5 | <16ms/frame |
-| M0.1.10 | Benchmark: Memory 30min session | test | P0 | 1 | M0.1.1-M0.1.5 | <1GB RSS |
-| M0.1.11 | Document results + Go/No-go decision | doc | P0 | 1 | M0.1.7-M0.1.10 | Report with decision |
+| F0.1 | Initialize monorepo with npm workspaces | infra | P0 | 1 | - | `npm install` works, workspaces configured |
+| F0.2 | Configure TypeScript (strict, project refs) | infra | P0 | 1 | F0.1 | `tsc --noEmit` passes all packages |
+| F0.3 | Set up Vite (renderer) + esbuild (main/preload) | infra | P0 | 2 | F0.1 | Dev server runs, HMR works |
+| F0.4 | Electron security config (CSP, sandbox, context isolation) | infra | P0 | 2 | F0.3 | Window opens with security defaults |
+| F0.5 | Create `@onepillar/domain` package (types, Zod schemas) | infra | P0 | 2 | F0.2 | Types compile, validation works |
+| F0.6 | Create `@onepillar/design-tokens` package (build script) | infra | P0 | 1 | F0.2 | Tokens build to CSS vars + TS |
+| F0.7 | Design token build pipeline (JSON → CSS vars + TS) | infra | P0 | 1 | F0.6 | `npm run build:tokens` works |
+| F0.8 | Preload IPC contract definitions | infra | P0 | 2 | F0.5 | Typed `window.onePillar` API |
+| F0.9 | CI/CD pipeline (typecheck, test, build) | infra | P0 | 2 | F0.1-F0.8 | GitHub Actions passes |
+
+---
+
+## Phase 1: Parallel Prototypes (Weeks 2-6) — PARALLEL WHERE SAFE
+
+### WS-1: Canvas Performance Prototype (4 weeks)
+
+| ID | Title | Type | Priority | Est. | Deps | Acceptance |
+|---|---|---|---|---|---|---|
+| WS1.1 | React Flow setup with TypeScript + per-ID subscriptions | prototype | P0 | 3 | F0.3, F0.5 | App renders 100 nodes, per-ID hooks work |
+| WS1.2 | Custom node types (sticky, shape, frame) with React.memo | prototype | P0 | 3 | WS1.1 | Nodes render, selectable, memoized |
+| WS1.3 | Custom edge types (straight, elbow, curved) | prototype | P0 | 2 | WS1.1 | Edges connect, route correctly |
+| WS1.4 | Viewport controls (pan, zoom, minimap, fit) | prototype | P0 | 2 | WS1.1 | Navigation smooth at 100 nodes |
+| WS1.5 | LOD system integrated with React Flow zoom | prototype | P0 | 3 | WS1.1, WS1.4 | Node detail reduces at low zoom |
+| WS1.6 | Spatial index (R-tree) in Main process, IPC query | prototype | P0 | 2 | F0.5, F0.8 | Viewport query <1ms |
+| WS1.7 | Benchmark: Mount 5k nodes | test | P0 | 1 | WS1.1-WS1.5 | <2s |
+| WS1.8 | Benchmark: Pan/zoom 1k & 5k | test | P0 | 2 | WS1.1-WS1.5 | ≥60fps@1k, ≥30fps@5k |
+| WS1.9 | Benchmark: Drag single node at 5k | test | P0 | 1 | WS1.1-WS1.5 | <16ms/frame |
+| WS1.10 | Benchmark: Memory 30min session | test | P0 | 1 | WS1.1-WS1.5 | <1GB RSS, no leak |
+| WS1.11 | Document results + Go/No-go decision | doc | P0 | 1 | WS1.7-WS1.10 | Report with decision |
+
+### WS-2: Arabic Editing Prototype (4 weeks)
+
+| ID | Title | Type | Priority | Est. | Deps | Acceptance |
+|---|---|---|---|---|---|---|
+| WS2.1 | Load bundled fonts (Noto Sans Arabic, Inter) via FontFace | prototype | P0 | 2 | F0.3 | Fonts available in renderer |
+| WS2.2 | BiDi (bidi-shaper) + HarfBuzz (WASM) worker setup | prototype | P0 | 3 | WS2.1 | Worker ready, shapes text |
+| WS2.3 | Implement shaped text cache (LRU, async) | prototype | P0 | 2 | WS2.2 | Cache hit <5ms, no race |
+| WS2.4 | `detectDirection()` + direction-aware rendering | prototype | P0 | 1 | WS2.2 | Auto RTL/LTR detection |
+| WS2.5 | Integrate with StickyNoteNode | prototype | P0 | 2 | WS2.3, WS1.2 | Arabic renders correctly |
+| WS2.6 | Integrate with TextNode | prototype | P0 | 1 | WS2.3, WS1.2 | Arabic renders correctly |
+| WS2.7 | Implement SVG export with embedded WOFF2 fonts | prototype | P0 | 3 | WS2.3 | SVG selectable, correct |
+| WS2.8 | Implement PDF export (pdf-lib + harfbuzzjs glyph positioning) | prototype | P0 | 4 | WS2.3 | PDF selectable, correct |
+| WS2.9 | Implement PNG export (Canvas 2D with shaped text) | prototype | P0 | 2 | WS2.3 | PNG pixel-perfect |
+| WS2.10 | Run 27 Arabic test cases | test | P0 | 2 | WS2.5-WS2.9 | All pass |
+| WS2.11 | Visual regression: PNG/SVG/PDF | test | P0 | 1 | WS2.7-WS2.9 | 0 pixel diff |
+| WS2.12 | Document results | doc | P0 | 1 | WS2.10-WS2.11 | Report |
+
+### WS-3: SQLite Autosave + Crash Recovery Prototype (4 weeks)
+
+| ID | Title | Type | Priority | Est. | Deps | Acceptance |
+|---|---|---|---|---|---|---|
+| WS3.1 | SQLite config (WAL, FULL, checkpoints) + minimal schema | prototype | P0 | 2 | F0.5 | Tables created, PRAGMAs set |
+| WS3.2 | AutosaveWriter (Main) with correct debounce/maxAge timers | prototype | P0 | 3 | WS3.1 | Batch writer works, no ref errors |
+| WS3.3 | IPC autosave:batch handler + Zod validation | prototype | P0 | 2 | WS3.2, F0.8 | Validated, typed, secure |
+| WS3.4 | AutosaveClient (Renderer, debounce 500ms) | prototype | P0 | 2 | WS3.3 | Enqueues edits, flushes |
+| WS3.5 | Benchmark: Autosave latency (burst edits) | test | P0 | 1 | WS3.2-WS3.4 | Avg <500ms, max <2s |
+| WS3.6 | Benchmark: Write throughput | test | P0 | 1 | WS3.2 | >10k ops/sec |
+| WS3.7 | Benchmark: Checkpoint performance | test | P0 | 1 | WS3.1 | 10MB <100ms |
+| WS3.8 | Startup recovery sequence (WAL replay, log replay) | prototype | P0 | 3 | WS3.1, WS3.2 | Recovers uncommitted ops |
+| WS3.9 | SnapshotService (auto + named, deduplicated) | prototype | P0 | 3 | WS3.1 | Snapshots created, verified |
+| WS3.10 | Pre-migration backup (SQLite backup API, verified) | prototype | P0 | 2 | WS3.1 | Backup created, integrity ok |
+| WS3.11 | Chaos test: Kill during rapid typing | test | P0 | 2 | WS3.8 | ≤2s loss, DB ok |
+| WS3.12 | Chaos test: Kill during connector routing | test | P0 | 2 | WS3.8 | Connectors valid |
+| WS3.13 | Chaos test: Power loss (fsync + kill) | test | P0 | 1 | WS3.8 | 0 loss |
+| WS3.14 | Chaos test: Corruption → snapshot restore | test | P0 | 2 | WS3.9 | Restores from snapshot |
+| WS3.15 | Chaos test: Concurrent boards | test | P0 | 1 | WS3.8 | All boards valid |
+| WS3.16 | Document results | doc | P0 | 1 | WS3.5-WS3.15 | Report |
+
+### WS-4: Export Rendering Prototype (4 weeks, starts Week 3)
+
+| ID | Title | Type | Priority | Est. | Deps | Acceptance |
+|---|---|---|---|---|---|---|
+| WS4.1 | Shared layout engine (computeExportLayout) | prototype | P0 | 3 | WS1.1, WS2.3 | Computes bounds, transforms, shapedText |
+| WS4.2 | PNG exporter (Canvas 2D, multi-DPI, all object types) | prototype | P0 | 3 | WS4.1 | PNG at 72/150/300 DPI |
+| WS4.3 | SVG exporter (embedded WOFF2, vector, selectable) | prototype | P0 | 3 | WS4.1, WS2.7 | SVG with fonts, selectable |
+| WS4.4 | PDF exporter (pdf-lib + fontkit subsetting + harfbuzzjs) | prototype | P0 | 4 | WS4.1, WS2.8 | PDF selectable, font subsets |
+| WS4.5 | Export all 10 object types | prototype | P0 | 3 | WS4.2-WS4.4 | All render correctly |
+| WS4.6 | Visual regression: 24 test cases | test | P0 | 2 | WS4.2-WS4.4 | 0 pixel diff |
+| WS4.7 | Benchmark: Export times | test | P0 | 1 | WS4.2-WS4.4 | <10s for 5k |
+| WS4.8 | Arabic validation in all 3 exports | test | P0 | 2 | WS2.10, WS4.2-WS4.4 | 27 cases pass |
+| WS4.9 | Document results | doc | P0 | 1 | WS4.6-WS4.8 | Report |
+
+---
+
+## Phase 2: Integration & Validation (Week 6-8)
+
+| ID | Title | Type | Priority | Est. | Deps | Acceptance |
+|---|---|---|---|---|---|---|
+| V1 | Cross-prototype integration tests (Canvas + Arabic + Export) | test | P0 | 3 | WS1-WS4 | All integrated, no regressions |
+| V2 | Full chaos test suite execution | test | P0 | 2 | WS3.11-WS3.15 | All pass |
+| V3 | Visual regression baseline capture (all prototypes) | test | P0 | 2 | WS1-WS4 | Baselines committed |
+| V4 | Benchmark validation on target hardware | test | P0 | 2 | WS1.7-WS1.10, WS3.5-WS3.7, WS4.7 | All targets met |
+| V5 | Go/No-go decision documentation | doc | P0 | 1 | V1-V4 | ADR updated if pivot needed |
+
+---
+
+## R1: Core Board (Weeks 9-20) - Summary
+
+*Detailed breakdown deferred to milestone start - see MILESTONE_BREAKDOWN.md*
 
 ### M0.2: Arabic Editing Prototype
 

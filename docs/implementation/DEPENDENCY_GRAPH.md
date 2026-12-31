@@ -11,27 +11,49 @@ This document maps all implementation dependencies across milestones, epics, and
 
 ---
 
-## Milestone Dependencies
+## Milestone Dependencies (Revised)
 
 ```
-M0 (Technical Validation)
-├── Canvas Performance Prototype
-├── Arabic Editing Prototype
-├── SQLite Autosave Prototype
-├── Crash Recovery Prototype
-└── Export Rendering Prototype
+Phase 0: Foundation (Weeks 1-2) — SEQUENTIAL
+├── F0.1: Monorepo + Workspaces
+├── F0.2: TypeScript Config
+├── F0.3: Vite + esbuild
+├── F0.4: Electron Security
+├── F0.5: @onepillar/domain (types, Zod)
+├── F0.6: @onepillar/design-tokens
+├── F0.7: Token Build Pipeline
+├── F0.8: IPC Contracts
+└── F0.9: CI/CD Pipeline
+    │
+    ▼
+Phase 1: Parallel Prototypes (Weeks 2-6) — PARALLEL
+├── WS-1: Canvas Performance ◄─── REQUIRES: F0.3, F0.5, F0.8
+├── WS-2: Arabic Editing ◄─── REQUIRES: F0.3, F0.5
+├── WS-3: SQLite Autosave + Crash Recovery ◄─── REQUIRES: F0.3, F0.5, F0.8
+└── WS-4: Export Rendering ◄─── REQUIRES: WS-1, WS-2 (starts Week 3)
+    │
+    ▼
+Phase 2: Integration & Validation (Weeks 6-8)
+├── V1: Cross-prototype integration
+├── V2: Full chaos suite
+├── V3: Visual regression baselines
+├── V4: Benchmark validation
+└── V5: Go/No-go decision
+    │
+    ▼
+M0 Gate Pass
     │
     ▼
 R1 (Core Board) ◄─── REQUIRES: M0 Gate Pass
-├── E1: Project Setup (Electron, React, Vite, TS, CI)
+├── E1: Project Setup (uses Foundation)
 ├── E2: Dashboard
-├── E3: Canvas Engine
-├── E4: Basic Objects
-├── E5: Connectors
+├── E3: Canvas Engine (uses WS-1)
+├── E4: Basic Objects (uses WS-1, WS-2)
+├── E5: Connectors (uses WS-1)
 ├── E6: Selection & Transform
 ├── E7: Undo/Redo
-├── E8: Persistence
-├── E9: Import/Export
+├── E8: Persistence (uses WS-3)
+├── E9: Import/Export (uses WS-4)
 └── E10: Themes & A11y
     │
     ▼
@@ -79,433 +101,256 @@ R6 (Local AI) ◄─── OPTIONAL, REQUIRES: R5, R4 Documents
 
 ---
 
-## Epic-Level Dependencies (R1)
+## Phase 0: Foundation Dependencies (Sequential)
 
 ```
-E1: Project Setup
+F0.1: Monorepo
     │
-    ├──► E2: Dashboard (needs build system, types)
-    ├──► E3: Canvas Engine (needs React, xyflow)
-    ├──► E8: Persistence (needs Electron, better-sqlite3)
-    └──► E10: Themes (needs CSS-in-JS, design tokens)
-
-E2: Dashboard
+    ├──► F0.2: TypeScript Config
+    │       │
+    │       ├──► F0.3: Vite + esbuild
+    │       │       │
+    │       │       ├──► F0.4: Electron Security
+    │       │       ├──► F0.5: @onepillar/domain
+    │       │       │       │
+    │       │       │       ├──► F0.8: IPC Contracts
+    │       │       │       └──► F0.6: @onepillar/design-tokens
+    │       │       │               │
+    │       │       │               └──► F0.7: Token Build
+    │       │       │
+    │       │       └──► F0.9: CI/CD (needs all above)
+    │       │
+    │       └──► F0.6: @onepillar/design-tokens
+    │               │
+    │               └──► F0.7: Token Build
     │
-    ├──► E8: Persistence (board CRUD)
-    └──► E9: Import/Export (board-level)
-
-E3: Canvas Engine
-    │
-    ├──► E4: Basic Objects (node types)
-    ├──► E5: Connectors (edge types)
-    ├──► E6: Selection (viewport, interaction)
-    └──► E7: Undo/Redo (command manager)
-
-E4: Basic Objects
-    │
-    ├──► E5: Connectors (anchors on objects)
-    ├──► E6: Selection (selectable objects)
-    ├──► E7: Undo/Redo (object commands)
-    └──► E8: Persistence (item schema)
-
-E5: Connectors
-    │
-    ├──► E6: Selection (selectable edges)
-    ├──► E7: Undo/Redo (connector commands)
-    └──► E8: Persistence (connector schema)
-
-E6: Selection & Transform
-    │
-    ├──► E7: Undo/Redo (transform commands)
-    └──► E8: Persistence (position updates)
-
-E7: Undo/Redo
-    │
-    └──► E8: Persistence (command serialization)
-
-E8: Persistence
-    │
-    ├──► E2: Dashboard (board list)
-    ├──► E9: Import/Export (.lboard)
-    └──► E10: Themes (settings storage)
-
-E9: Import/Export
-    │
-    ├──► E8: Persistence (full board serialization)
-    └──► E3: Canvas Engine (layout computation)
-
-E10: Themes & A11y
-    │
-    ├──► E2: Dashboard (theme toggle)
-    ├──► E3: Canvas Engine (canvas theme)
-    └──► E8: Persistence (theme settings)
+    └──► F0.9: CI/CD (needs all packages)
 ```
 
 ---
 
-## Component-Level Dependencies
+## Phase 1: Parallel Workstream Dependencies
 
-### Core Packages
-
-```
-@onepillar/domain
-    │
-    ├──► @onepillar/application (uses entities, repositories)
-    ├──► @onepillar/infrastructure (implements repositories)
-    └──► apps/desktop (uses types, validation)
-
-@onepillar/application
-    │
-    ├──► @onepillar/domain
-    ├──► @onepillar/infrastructure (uses DB, assets)
-    └──► apps/desktop (IPC handlers)
-
-@onepillar/infrastructure
-    │
-    ├──► @onepillar/domain (implements repositories)
-    ├──► better-sqlite3
-    ├──► fs/promises
-    └──► electron (Main process only)
-
-@onepillar/ui
-    │
-    ├──► @onepillar/design-tokens (tokens)
-    ├──► react, react-dom
-    ├──► styled-components / CSS-in-JS
-    └──► phosphor-icons
-
-@onepillar/design-tokens
-    │
-    ├──► JSON token files
-    └──► build script → CSS vars + TS types
-
-apps/desktop (Main)
-    │
-    ├──► @onepillar/application (services)
-    ├──► @onepillar/infrastructure (DB, assets)
-    ├──► electron (BrowserWindow, IPC)
-    └──► electron-builder (packaging)
-
-apps/desktop (Renderer)
-    │
-    ├──► @onepillar/ui (components)
-    ├──► @onepillar/application (IPC client)
-    ├──► @xyflow/react (canvas)
-    ├──► perfect-freehand (inking)
-    ├──► @tiptap/core (rich text)
-    ├──► pdfjs-dist (PDF viewing)
-    ├──► elkjs (layout)
-    ├──► mermaid (diagram import)
-    ├──► bidi-shaper + harfbuzzjs (Arabic)
-    ├──► pdf-lib (PDF export)
-    └──► zod (validation)
-```
-
-### Feature Component Dependencies
-
-#### Canvas Engine (`apps/desktop/src/features/canvas`)
+### WS-1: Canvas Performance
 
 ```
-CanvasViewport
+F0.3 (Vite) ──► WS1.1: React Flow + per-ID
     │
-    ├──► ReactFlowInstance (xyflow)
-    ├──► NodeRegistry (custom nodes)
-    ├──► EdgeRegistry (custom edges)
-    ├──► SelectionManager
-    ├──► ToolController
-    ├──► CommandManager
-    ├──► SpatialIndex (R-tree)
-    ├──► LODRenderer
-    └──► Minimap, ZoomControls, Background
-
-NodeRegistry
+    ├──► WS1.2: Custom Nodes (memoized)
+    ├──► WS1.3: Custom Edges
+    ├──► WS1.4: Viewport Controls
+    │       │
+    │       ├──► WS1.5: LOD (uses zoom from WS1.4)
+    │       └──► WS1.6: Spatial Index (Main process, IPC from F0.8)
     │
-    ├──► StickyNoteNode
-    ├──► ShapeNode
-    ├──► TextNode
-    ├──► FrameNode
-    ├──► ImageNode
-    ├──► PdfNode
-    ├──► DocumentNode (TiptapEditor)
-    ├──► FreehandNode (perfect-freehand)
-    └──► MindMapNode (elkjs)
-
-EdgeRegistry
-    │
-    ├──► StraightEdge
-    ├──► ElbowEdge
-    └──► CurvedEdge
+    ├──► WS1.7: Benchmark Mount
+    ├──► WS1.8: Benchmark Pan/Zoom
+    ├──► WS1.9: Benchmark Drag
+    ├──► WS1.10: Benchmark Memory
+    └──► WS1.11: Report + Decision
 ```
 
-#### Planning System (`apps/desktop/src/features/planning`)
+### WS-2: Arabic Editing
 
 ```
-PlanningStore (Single Source)
+F0.3 (Vite) ──► WS2.1: Font Loading
     │
-    ├──► KanbanView (@dnd-kit)
-    ├──► TableView (TanStack Table)
-    └──► TimelineView (SVG Gantt)
-
-RecordSyncEngine
-    │
-    ├──► Derives Kanban columns from status
-    ├──► Derives Table rows from records
-    └──► Derives Timeline bars from dates
+    ├──► WS2.2: BiDi + HarfBuzz Worker
+    │       │
+    │       ├──► WS2.3: Shaped Cache (async LRU)
+    │       │       │
+    │       │       ├──► WS2.4: detectDirection()
+    │       │       ├──► WS2.5: StickyNoteNode (needs WS1.2)
+    │       │       ├──► WS2.6: TextNode (needs WS1.2)
+    │       │       ├──► WS2.7: SVG Export
+    │       │       ├──► WS2.8: PDF Export
+    │       │       └──► WS2.9: PNG Export
+    │       │
+    │       ├──► WS2.10: 27 Test Cases
+    │       ├──► WS2.11: Visual Regression
+    │       └──► WS2.12: Report
 ```
 
-#### Document System (`apps/desktop/src/features/documents`)
+### WS-3: SQLite Autosave + Crash Recovery
 
 ```
-TiptapEditor
+F0.3 (Vite/esbuild) ──► WS3.1: SQLite Config + Schema
     │
-    ├──► Custom Extensions (Arabic, RTL, blocks)
-    ├──► SlashCommandMenu
-    ├──► Collaboration (excluded)
-    └──► Export (HTML, Markdown)
+    ├──► WS3.2: AutosaveWriter (Main process)
+    │       │
+    │       ├──► WS3.3: IPC Handler (needs F0.8)
+    │       │       │
+    │       │       ├──► WS3.4: AutosaveClient (Renderer)
+    │       │       │       │
+    │       │       │       ├──► WS3.5: Benchmark Latency
+    │       │       │       ├──► WS3.6: Benchmark Throughput
+    │       │       │       └──► WS3.7: Benchmark Checkpoint
+    │       │       │
+    │       │       └──► WS3.8: Startup Recovery
+    │       │               │
+    │       │               ├──► WS3.9: SnapshotService
+    │       │               ├──► WS3.10: Pre-migration Backup
+    │       │               ├──► WS3.11: Chaos: Rapid Typing
+    │       │               ├──► WS3.12: Chaos: Connector Routing
+    │       │               ├──► WS3.13: Chaos: Power Loss
+    │       │               ├──► WS3.14: Chaos: Corruption
+    │       │               └──► WS3.15: Chaos: Concurrent Boards
+    │       │
+    │       └──► WS3.16: Report
+```
 
-PdfViewer
-    │
-    ├──► PDF.js (page rendering)
-    ├──► AnnotationLayer (overlay)
-    └──► TextLayer (search)
+### WS-4: Export Rendering (Starts Week 3, needs WS-1 + WS-2)
 
-PdfExporter (pdf-lib)
+```
+WS1.1 (React Flow) + WS2.3 (Shaped Cache) ──► WS4.1: Layout Engine
     │
-    ├──► FontSubsetter (fontkit)
-    ├──► GlyphPositioner (harfbuzzjs)
-    └──► LayoutEngine (shared)
+    ├──► WS4.2: PNG Exporter
+    ├──► WS4.3: SVG Exporter (needs WS2.7)
+    ├──► WS4.4: PDF Exporter (needs WS2.8)
+    │       │
+    │       ├──► WS4.5: All 10 Object Types
+    │       ├──► WS4.6: Visual Regression (24 tests)
+    │       ├──► WS4.7: Benchmark Export Times
+    │       ├──► WS4.8: Arabic Validation (needs WS2.10)
+    │       └──► WS4.9: Report
 ```
 
 ---
 
-## Data Flow Dependencies
+## Phase 2: Integration Dependencies
 
 ```
-User Input (Renderer)
+WS1 + WS2 + WS3 + WS4 ──► V1: Cross-prototype Integration
     │
-    ▼
-ToolController / SelectionManager / Editor
-    │
-    ▼
-CommandManager (creates Command)
-    │
-    ▼
-Command.execute() → Optimistic UI Update
-    │
-    ▼
-AutosaveClient.enqueue() → IPC: autosave:batch
-    │
-    ▼
-Main Process: AutosaveWriter.enqueue()
-    │
-    ▼
-Writer Queue → SQLite Transaction (WAL)
-    │
-    ▼
-DB Commit → Response { version, timestamp }
-    │
-    ▼
-Renderer: Update "Saved" indicator
-    │
-    ▼
-Main: Broadcast board:changed event
-    │
-    ▼
-Other Windows: Sync UI
+    ├──► V2: Full Chaos Suite (needs WS3.11-WS3.15)
+    ├──► V3: Visual Regression Baselines (needs WS1, WS2, WS4)
+    ├──► V4: Benchmark Validation (needs WS1.7-WS1.10, WS3.5-WS3.7, WS4.7)
+    └──► V5: Go/No-go Decision
+        │
+        └──► M0 Gate → R1
 ```
 
 ---
 
-## Critical Path (Longest Dependency Chain)
+## Worktree Isolation Strategy
 
-```
-M0 Prototypes (8 weeks)
-    │
-    ▼
-R1 E1: Project Setup (2 weeks)
-    │
-    ▼
-R1 E3: Canvas Engine (3 weeks) ──► React Flow integration, custom nodes
-    │
-    ▼
-R1 E4: Basic Objects (2 weeks) ──► Sticky, Shape, Text, Frame nodes
-    │
-    ▼
-R1 E5: Connectors (2 weeks) ──► Edge types, routing, anchors
-    │
-    ▼
-R1 E6: Selection & Transform (2 weeks) ──► Multi-select, transform, align
-    │
-    ▼
-R1 E8: Persistence (2 weeks) ──► SQLite schema, autosave, snapshots
-    │
-    ▼
-R1 E9: Import/Export (2 weeks) ──► .lboard, PNG, SVG, PDF
-    │
-    ▼
-R1 Gate (2 weeks)
-    │
-    ▼
-R2 E1: Diagram Libraries (2 weeks)
-    │
-    ▼
-R2 E3: Mind Maps (2 weeks)
-    │
-    ▼
-R2 E4: Auto-Layout (2 weeks)
-    │
-    ▼
-R3 E5: Shared Records Sync (2 weeks) ──► CRITICAL: Single source for 3 views
-    │
-    ▼
-R4 E2: PDF Import & Annotation (3 weeks) ──► PDF.js + annotations
-    │
-    ▼
-R4 E4: Presentation Mode (2 weeks)
-    │
-    ▼
-R5 E3: Local Recording (2 weeks)
-
-Total Critical Path: ~38 weeks (excluding M0)
+```bash
+# Each workstream gets isolated worktree
+git worktree add ../onepillar-foundation      main  # Phase 0
+git worktree add ../onepillar-ws1-canvas      ws1/canvas
+git worktree add ../onepillar-ws2-arabic      ws2/arabic
+git worktree add ../onepillar-ws3-sqlite      ws3/sqlite
+git worktree add ../onepillar-ws4-export      ws4/export
 ```
 
----
-
-## Parallelization Opportunities
-
-### Within R1 (After Canvas Engine)
-
-```
-E4: Basic Objects (2w)     ┐
-E5: Connectors (2w)        ├─ Can run in parallel (different node/edge types)
-E6: Selection (2w)         ┘
-    │
-    ▼
-E7: Undo/Redo (2w)         ┐
-E8: Persistence (2w)       ├─ Can run in parallel
-E10: Themes & A11y (2w)    ┘
-    │
-    ▼
-E9: Import/Export (2w)     (depends on E8, E3)
-```
-
-### Across Milestones
-
-```
-R2 E1: Diagram Libraries ──► Can start once R1 E4+E5 done (week 16)
-R2 E3: Mind Maps ──► Can start once R1 E4+E5 done (week 16)
-R3 E1: Record Model ──► Can start once R1 E8 done (week 19)
-```
-
----
-
-## External Dependencies
-
-| Dependency | Version | Purpose | Risk |
-|---|---|---|---|
-| Electron | 30.x | App shell | Low (stable) |
-| React | 18.3 | UI framework | Low |
-| @xyflow/react | 12.1 | Canvas engine | Medium (perf) |
-| perfect-freehand | 1.2 | Inking | Low |
-| @tiptap/core | 2.4 | Rich text | Medium (RTL) |
-| pdfjs-dist | 4.5 | PDF viewing | Medium (BiDi bugs) |
-| elkjs | 0.9 | Auto-layout | Low |
-| mermaid | 10.9 | Diagram import | Low |
-| bidi-shaper | latest | BiDi algorithm | Low |
-| harfbuzzjs | latest | Arabic shaping | Medium (WASM) |
-| pdf-lib | 1.17 | PDF generation | Medium (complex) |
-| better-sqlite3 | 9.4 | Database | Low |
-| zod | 3.23 | Validation | Low |
-
----
-
-## Dependency Risk Matrix
-
-| Dependency | If Delayed | Mitigation |
+| Worktree | Branch | Packages Modified |
 |---|---|---|
-| React Flow perf | M0 fails | Pivot to custom Canvas 2D |
-| harfbuzzjs WASM | Arabic shaping fails | Fallback to Canvas `direction` CSS |
-| pdfjs-dist BiDi | PDF import text broken | Overlay annotations only |
-| pdf-lib + harfbuzzjs | PDF export Arabic fails | Rasterize text in PDF |
-| elkjs | Auto-layout fails | Defer to R3, manual layout only |
-| better-sqlite3 native | Build fails on Windows | Prebuild binaries, CI cache |
+| foundation | `main` | All foundation packages |
+| ws1-canvas | `ws1/canvas` | `@onepillar/canvas-proto`, `@onepillar/domain` |
+| ws2-arabic | `ws2/arabic` | `@onepillar/arabic-proto`, `@onepillar/domain` |
+| ws3-sqlite | `ws3/sqlite` | `@onepillar/autosave-proto`, `@onepillar/domain` |
+| ws4-export | `ws4/export` | `@onepillar/export-proto`, `@onepillar/domain` |
+
+**Merge Strategy**: Sequential PRs to `main` after each phase completes. Phase 1 workstreams merge independently after validation.
 
 ---
 
-## Build Order (Monorepo)
+## Cross-Workstream Shared Dependencies
 
-```json
-{
-  "workspaces": [
-    "packages/*",
-    "apps/desktop"
-  ],
-  "scripts": {
-    "build:tokens": "tsx scripts/build-tokens.ts",
-    "build:domain": "tsc -p packages/domain/tsconfig.json",
-    "build:application": "tsc -p packages/application/tsconfig.json",
-    "build:infrastructure": "tsc -p packages/infrastructure/tsconfig.json",
-    "build:ui": "tsc -p packages/ui/tsconfig.json && vite build -c packages/ui/vite.config.ts",
-    "build:desktop:main": "tsc -p apps/desktop/tsconfig.main.json",
-    "build:desktop:preload": "tsc -p apps/desktop/tsconfig.preload.json",
-    "build:desktop:renderer": "vite build -c apps/desktop/vite.config.ts",
-    "build": "npm run build:tokens && npm run build:domain && npm run build:application && npm run build:infrastructure && npm run build:ui && npm run build:desktop:main && npm run build:desktop:preload && npm run build:desktop:renderer"
-  }
-}
-```
+| Dependency | Provided By | Consumed By |
+|---|---|---|
+| `@onepillar/domain` types | F0.5 | All workstreams |
+| Design tokens (CSS/TS) | F0.7 | All workstreams |
+| IPC contracts | F0.8 | WS1, WS3, WS4 |
+| Font files (WOFF2) | WS2.1 | WS2, WS4 |
+| Spatial index IPC | WS1.6 | WS4 (layout) |
+| Shaped text cache | WS2.3 | WS2, WS4 |
+| Layout engine | WS4.1 | WS4 exporters |
 
 ---
 
-## CI/CD Dependency Checks
+## Critical Path (Updated)
 
-```yaml
-# .github/workflows/ci.yml
-jobs:
-  typecheck:
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: npm ci
-      - run: npm run build:tokens
-      - run: npm run build:domain
-      - run: npm run build:application
-      - run: npm run build:infrastructure
-      - run: npm run build:ui
-      - run: npm run build:desktop:main
-      - run: npm run build:desktop:preload
-      - run: npm run build:desktop:renderer
-
-  test:
-    needs: typecheck
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-      - run: npm ci
-      - run: npm run test:unit
-      - run: npm run test:integration
-
-  benchmark:
-    needs: test
-    runs-on: windows-latest
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    steps:
-      - uses: actions/checkout@v4
-      - run: npm ci
-      - run: npm run build
-      - run: npm run bench:canvas
-      - run: npm run bench:autosave
-      - run: npm run bench:export
-
-  package:
-    needs: test
-    runs-on: windows-latest
-    if: github.event_name == 'release'
-    steps:
-      - uses: actions/checkout@v4
-      - run: npm ci
-      - run: npm run package
-      - uses: actions/upload-artifact@v4
-        with:
-          name: installer
-          path: dist/installer/*.exe
 ```
+F0.1 → F0.2 → F0.3 → F0.4 → F0.5 → F0.6 → F0.7 → F0.8 → F0.9  (Foundation: 10 days)
+                                                         │
+                                                         ▼
+                    ┌─────────────────────────────────────┼─────────────────────────────────────┐
+                    ▼                                     ▼                                     ▼
+              WS1.1→WS1.5→WS1.8 (15 days)          WS2.1→WS2.3→WS2.8 (15 days)          WS3.1→WS3.4→WS3.8 (15 days)
+                    │                                     │                                     │
+                    └─────────────────────────────────────┼─────────────────────────────────────┘
+                                                          ▼
+                                                 WS4.1→WS4.4 (15 days, starts Day 15)
+                                                          │
+                                                          ▼
+                                                  V1→V5 (10 days)
+                                                          │
+                                                          ▼
+                                                      M0 Gate
+```
+
+**Total Critical Path**: ~50 days (10 weeks) — matches M0 timeline
+
+---
+
+## Parallelization Safety Matrix
+
+| Pair | Safe? | Reason |
+|---|---|---|
+| WS-1 + WS-2 | ✅ | Different code paths (canvas vs text) |
+| WS-1 + WS-3 | ✅ | Different processes (Renderer vs Main) |
+| WS-2 + WS-3 | ✅ | No shared code |
+| WS-1 + WS-4 | ⚠️ | WS-4 needs WS-1 layout → starts Week 3 |
+| WS-2 + WS-4 | ⚠️ | WS-4 needs WS-2 shaped cache → starts Week 3 |
+| WS-3 + WS-4 | ✅ | Different domains (persistence vs export) |
+
+---
+
+## Foundation Package Structure
+
+```
+onepillar/
+├── package.json (workspaces root)
+├── tsconfig.base.json
+├── .github/workflows/
+│   ├── ci.yml
+│   └── release.yml
+├── packages/
+│   ├── domain/
+│   │   ├── package.json
+│   │   ├── tsconfig.json
+│   │   ├── src/
+│   │   │   ├── types/ (Board, Item, Connector, Record, ...)
+│   │   │   ├── schemas/ (Zod validation)
+│   │   │   └── index.ts
+│   │   └── tests/
+│   ├── design-tokens/
+│   │   ├── package.json
+│   │   ├── tsconfig.json
+│   │   ├── tokens/ (JSON source)
+│   │   ├── scripts/build-tokens.ts
+│   │   └── dist/ (CSS vars + TS types)
+│   ├── canvas-proto/
+│   ├── arabic-proto/
+│   ├── autosave-proto/
+│   ├── export-proto/
+│   └── ui/ (future - R1+)
+└── apps/
+    └── desktop/
+        ├── package.json
+        ├── tsconfig.main.json
+        ├── tsconfig.preload.json
+        ├── tsconfig.renderer.json
+        ├── src/
+        │   ├── main/
+        │   ├── preload/
+        │   └── renderer/
+        └── vite.config.ts
+```
+
+This structure ensures:
+- `@onepillar/domain` is the single source of truth for types
+- Design tokens build independently and are consumed by all
+- Prototype packages are isolated and disposable
+- Main app (`apps/desktop`) starts clean in R1 using validated foundation
