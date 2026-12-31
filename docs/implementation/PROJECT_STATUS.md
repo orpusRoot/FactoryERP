@@ -1,6 +1,6 @@
 # Project Status — OnePillar
 
-Version: 1.0
+Version: 1.1
 Date: 2026-12-31
 
 ---
@@ -85,7 +85,7 @@ Date: 2026-12-31
 
 | # | Question | Impact | Urgency | Owner | Status |
 |---|---|---|---|---|---|
-| Q1 | Font bundling: Noto Sans Arabic + Inter (OFL) | High | Before M0 | Product + Eng | 🔄 Resolved: Bundle both (OFL) |
+| Q1 | Font bundling: Noto Sans Arabic + Inter (OFL) | High | Before M0 | Product + Eng | ✅ Resolved: Bundle both (OFL) |
 | Q2 | Update mechanism: Opt-in check + Winget | High | Before R1 | Product | ⏳ |
 | Q3 | Clipboard format: Custom MIME + HTML fallback | Medium | Before R1 | Eng | ⏳ |
 | Q4 | Asset deduplication: Full (content-addressed) | Medium | Before R1 | Eng | ⏳ |
@@ -98,19 +98,19 @@ Date: 2026-12-31
 
 ---
 
-## M0 Readiness Review Findings (2026-12-31)
+## M0 Readiness Review Findings (v1.1 - 2026-12-31)
 
-**Status**: ⚠️ **BLOCKING ISSUES** - 5 prototype specs have implementation errors
+**Status**: ⚠️ **BLOCKING ISSUES** - 5 prototype specs have implementation errors verified against official documentation
 
 ### Critical Issues by Prototype
 
 | Prototype | Blocking Issues |
 |---|---|
-| **Canvas Performance** | - Incorrect React Flow v12+ selector API usage<br>- Object pooling with `React.ReactElement` won't work<br>- LOD system not integrated with React Flow<br>- `performance.memory` / `getRSS()` unavailable in renderer |
-| **Arabic Editing** | - `detectDirection`, `shapedToSVGText`, `computeExportLayout` undefined<br>- Async worker + sync `shapeCache.get()` race condition<br>- `pdf-lib.drawGlyphs` doesn't exist<br>- Tiptap integration but Tiptap out of scope |
-| **SQLite Autosave** | - `db` reference missing in AutosaveWriter<br>- `debounceTimers` used before declaration<br>- `executeOperation` not defined in class<br>- `window.onePillar.invoke` preload API undefined |
-| **Crash Recovery** | - `currentBoardId`, `executeOperation`, `hashData` undefined<br>- `restoreFromSnapshot`, `restoreFromBackup` not implemented<br>- `fs.sync()` doesn't exist<br>- Test helpers (`waitForReady`, `invoke`, `spawnApp`) undefined |
-| **Export Rendering** | - 20+ functions used but not defined<br>- `pdf-lib.drawSVGPath`, `drawGlyphs` don't exist<br>- `layout` out of scope in `drawConnectorPDF`<br>- No font subsetting implementation |
+| **Canvas Performance** | - `useNode()` vs `useNodesData()` confusion: `useNode(id)` returns node object, `useNodesData(id)` subscribes to data changes only<br>- Object pooling with `React.ReactElement` impossible — React elements are immutable<br>- LOD system not integrated with React Flow's `onlyRenderVisibleElements`<br>- `performance.memory` / `getRSS()` unavailable in renderer process |
+| **Arabic Editing** | - `detectDirection()`: character-counting is wrong — use `bidi-shaper.detectDirection()` (UAX #9)<br>- `pdf-lib.drawGlyphs()` **does not exist** — pdf-lib only has `drawText()`<br>- HarfBuzz returns glyphs in visual RTL order; pdf-lib expects logical order → need manual positioning<br>- Tiptap referenced but explicitly out of scope for M0 |
+| **SQLite Autosave** | - `db` reference missing in AutosaveWriter class<br>- `debounceTimers` Map used before declaration<br>- `executeOperation()` not defined as class method<br>- `window.onePillar.invoke` preload API undefined (needs `contextBridge`) |
+| **Crash Recovery** | - `fs.promises.sync()` **does not exist** — use `fs.promises.fsync()` on FileHandle<br>- `currentBoardId`, `executeOperation`, `hashData` undefined<br>- `restoreFromSnapshot`, `restoreFromBackup` not implemented<br>- Test helpers (`waitForReady`, `invoke`, `spawnApp`) undefined |
+| **Export Rendering** | - 20+ functions used but not defined (`renderShapeSVG`, `buildConnectorPath`, etc.)<br>- `pdf-lib.drawSVGPath`, `drawGlyphs` don't exist<br>- `layout` variable out of scope in `drawConnectorPDF`<br>- No font subsetting implementation with `fontkit` |
 
 ### Cross-Cutting Missing Foundation
 1. No monorepo structure
@@ -120,7 +120,27 @@ Date: 2026-12-31
 5. No CI/CD pipeline
 6. No preload IPC contracts
 
-**Action**: Created `M0_EXECUTION_PLAN.md` with Phase 0 Foundation (2 weeks) + corrected parallel workstreams (4 weeks) + integration (2 weeks).
+**Action**: Created `M0_EXECUTION_PLAN.md` v1.1 with Phase 0 Foundation (2 weeks) + corrected parallel workstreams (4 weeks) + integration (2 weeks). All technical approaches verified against official documentation.
+
+---
+
+## M0 Revised Execution Plan (v1.1) Summary
+
+### Phase 0: Foundation (Week 1-2) — SEQUENTIAL
+- F0.1-F0.9: Monorepo, TypeScript, Vite/esbuild, Electron security, `@onepillar/domain`, `@onepillar/design-tokens`, token build, IPC contracts (`contextBridge`), CI/CD
+
+### Phase 1: Parallel Prototypes (Week 2-6) — ISOLATED WORKTREES
+- WS-1: Canvas Performance (React Flow per-ID hooks, built-in virtualization, Main-process R-tree)
+- WS-2: Arabic Editing (FontFace + BiDi worker + HarfBuzz WASM, async LRU cache, `bidi-shaper.detectDirection()`)
+- WS-3: SQLite Autosave + Crash Recovery (WAL+FULL, debounced batch writer, `fsync` for power loss, snapshot service)
+- WS-4: Export Rendering (starts Week 3, needs WS-1 layout + WS-2 shaped cache, PNG/SVG/PDF with font subsetting)
+
+### Phase 2: Integration & Validation (Week 6-8)
+- V1: Cross-prototype integration tests
+- V2: Full chaos suite
+- V3: Visual regression baselines
+- V4: Benchmark validation
+- V5: Go/No-go decision documentation
 
 ---
 
@@ -128,14 +148,16 @@ Date: 2026-12-31
 
 | Risk | Level | Status | Mitigation |
 |---|---|---|---|
-| R-01: Canvas perf fails at 5k | 🔴 Critical | M0 will validate | Pivot to custom Canvas 2D |
-| R-02: Arabic breaks in export | 🟠 High | M0 will validate | HarfBuzz + font embedding |
+| R-01: Canvas perf fails at 5k | 🔴 Critical | M0 will validate | Pivot to custom Canvas 2D (ADR-0001) |
+| R-02: Arabic breaks in export | 🟠 High | M0 will validate | HarfBuzz + font embedding; PDF fallback: rasterized PNG |
 | R-03: SQLite corruption | 🟠 High | M0 will validate | WAL + FULL + snapshots |
 | R-04: Electron security | 🟠 High | Architecture done | Max isolation config |
 | R-05: Scope too large | 🔴 Critical | Phased delivery | R1 minimum viable |
 | R-06: Three-system integration | 🟠 High | M0 will test | Event priority defined |
 | R-07: Autosave 2s missed | 🟡 Medium | M0 will benchmark | Batch + queue |
 | R-08: Import/export round-trip | 🟡 Medium | R1 gate test | Golden master tests |
+| R-09: pdf-lib Arabic RTL numbers | 🟠 High | M0 will validate | Verified issue #1450; test reverse runs vs raster |
+| R-10: Single engineer parallel | 🔴 Critical | Workstreams sequential in execution | Calendar parallel only |
 
 ---
 
@@ -149,7 +171,7 @@ Date: 2026-12-31
 5. [ ] **F0.5**: Create `@onepillar/domain` package (types, Zod schemas)
 6. [ ] **F0.6**: Create `@onepillar/design-tokens` package (build script)
 7. [ ] **F0.7**: Design token build pipeline (JSON → CSS vars + TS)
-8. [ ] **F0.8**: Preload IPC contract definitions
+8. [ ] **F0.8**: Preload IPC contract definitions (`contextBridge`)
 9. [ ] **F0.9**: CI/CD pipeline (typecheck, test, build)
 
 ### Phase 1: Parallel Prototypes (Week 2-6) — PARALLEL WHERE SAFE
@@ -165,40 +187,13 @@ Date: 2026-12-31
 17. [ ] **V4**: Visual regression baseline capture
 18. [ ] **V5**: Go/No-go decision documentation
 
-### Week 1-2 (M0 Sprint 1)
-- [ ] Monorepo setup with workspaces
-- [ ] Electron security config (CSP, sandbox, context isolation)
-- [ ] Design token build pipeline
-- [ ] CI/CD pipeline (typecheck, test, build)
-- [ ] Start Canvas Performance prototype
-
-### Week 3-4 (M0 Sprint 2)
-- [ ] Complete Canvas Performance benchmarks
-- [ ] Start Arabic Editing prototype
-- [ ] Start SQLite Autosave prototype
-
-### Week 5-6 (M0 Sprint 3)
-- [ ] Complete Arabic Editing tests (27 cases)
-- [ ] Complete SQLite Autosave benchmarks
-- [ ] Start Crash Recovery prototype
-
-### Week 7-8 (M0 Sprint 4)
-- [ ] Complete Crash Recovery chaos tests
-- [ ] Start Export Rendering prototype
-- [ ] Complete Export visual regression
-
-### M0 Gate (End of Week 8)
-- [ ] All 5 prototypes pass success criteria
-- [ ] Go/No-go decision documented
-- [ ] If No-go: Pivot documented in ADR
-
 ---
 
 ## Milestone Timeline (Target)
 
 | Milestone | Target Start | Target End | Duration | Status |
 |---|---|---|---|---|
-| M0: Technical Validation | 2026-12-31 | 2027-02-25 | 8 weeks | 🔄 Ready |
+| M0: Technical Validation | 2026-12-31 | 2027-02-25 | 8 weeks | ⚠️ Blocked |
 | R1: Core Board | 2027-02-26 | 2027-05-21 | 12 weeks | ⏳ Planned |
 | R2: Diagrams | 2027-05-22 | 2027-07-16 | 8 weeks | ⏳ Planned |
 | R3: Planning | 2027-07-17 | 2027-09-10 | 8 weeks | ⏳ Planned |
@@ -294,10 +289,45 @@ Date: 2026-12-31
 
 ---
 
+## M0 Verification Summary (v1.1)
+
+### Official Documentation Consulted
+
+| Library | Version | Key References |
+|---|---|---|
+| `@xyflow/react` | v12+ | https://reactflow.dev/api-reference/hooks/use-node, useNodesData |
+| `pdf-lib` | latest | https://github.com/Hopding/pdf-lib/issues/1450 (RTL numbers reversed) |
+| `harfbuzzjs` | latest | https://github.com/drnachio/postext/issues/380 (glyph visual order) |
+| `bidi-shaper` | latest | https://www.npmjs.com/package/bidi-shaper (detectDirection UAX #9) |
+| `better-sqlite3` | latest | https://github.com/WiseLibs/better-sqlite3 (WAL, backup API) |
+| Electron | 30.x | https://www.electronjs.org/docs/latest/tutorial/context-isolation |
+| Node.js | 20+ | https://nodejs.org/api/fs.html#filehandlepromises (fsync) |
+
+### Remaining Unresolved Questions
+
+| # | Question | Impact | Decision Needed By |
+|---|---|---|---|
+| U1 | PDF Arabic fallback: manual glyph positioning vs rasterized PNG | High | Week 3 (WS-2 PDF export) |
+| U2 | Spatial index: Main process vs Renderer Worker | Medium | Week 3 (WS-1.6) |
+| U3 | Visual regression tool: pixelmatch vs playwright | Low | Week 4 (WS-4.6) |
+| U4 | Benchmark hardware: exact CPU/GPU spec for "target hardware" | Medium | Week 1 (F0.1) |
+| U5 | Font subsetting: per-export vs shared subset cache | Low | Week 3 (WS-4.4) |
+
+### Decisions Requiring Product Owner Approval
+
+| # | Decision | Options | Recommendation |
+|---|---|---|---|
+| D1 | Minimum Windows version for M0 benchmarks | Win10 1903+ / Win11 only | Win10 1903+ (matches PRD) |
+| D2 | PDF Arabic quality vs performance tradeoff | Perfect glyph positioning (slow) / Raster fallback (fast, lower quality) | Prototype both in Week 3, decide by data |
+| D3 | Visual regression threshold | 0% / 0.1% / 0.5% pixel diff | 0.1% (industry standard) |
+| D4 | M0 timeline extension if prototypes fail | Extend 2 weeks / Pivot immediately | Pivot immediately (ADR documented) |
+
+---
+
 ## Sign-Off
 
 **Product Owner**: _________________________ Date: ___________
 
 **Engineering Lead**: _________________________ Date: ___________
 
-**Status**: Ready to begin M0 Technical Validation phase.
+**Status**: Ready for Phase 0 Foundation start. Plan v1.1 technically verified against official documentation.

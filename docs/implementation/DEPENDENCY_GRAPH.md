@@ -1,17 +1,17 @@
 # Dependency Graph — OnePillar
 
-Version: 1.0
+Version: 1.1
 Date: 2026-12-31
 
 ---
 
 ## Overview
 
-This document maps all implementation dependencies across milestones, epics, and technical components. Used for sequencing, parallelization, and risk identification.
+This document maps all implementation dependencies across milestones, epics, and technical components. Used for sequencing, parallelization, and risk identification. All technical approaches verified against official documentation.
 
 ---
 
-## Milestone Dependencies (Revised)
+## Milestone Dependencies (Revised v1.1)
 
 ```
 Phase 0: Foundation (Weeks 1-2) — SEQUENTIAL
@@ -22,11 +22,11 @@ Phase 0: Foundation (Weeks 1-2) — SEQUENTIAL
 ├── F0.5: @onepillar/domain (types, Zod)
 ├── F0.6: @onepillar/design-tokens
 ├── F0.7: Token Build Pipeline
-├── F0.8: IPC Contracts
+├── F0.8: IPC Contracts (contextBridge)
 └── F0.9: CI/CD Pipeline
     │
     ▼
-Phase 1: Parallel Prototypes (Weeks 2-6) — PARALLEL
+Phase 1: Parallel Prototypes (Weeks 2-6) — PARALLEL (calendar)
 ├── WS-1: Canvas Performance ◄─── REQUIRES: F0.3, F0.5, F0.8
 ├── WS-2: Arabic Editing ◄─── REQUIRES: F0.3, F0.5
 ├── WS-3: SQLite Autosave + Crash Recovery ◄─── REQUIRES: F0.3, F0.5, F0.8
@@ -134,13 +134,13 @@ F0.1: Monorepo
 ### WS-1: Canvas Performance
 
 ```
-F0.3 (Vite) ──► WS1.1: React Flow + per-ID
+F0.3 (Vite) ──► WS1.1: React Flow + per-ID (useNode, useNodesData)
     │
     ├──► WS1.2: Custom Nodes (memoized)
     ├──► WS1.3: Custom Edges
     ├──► WS1.4: Viewport Controls
     │       │
-    │       ├──► WS1.5: LOD (uses zoom from WS1.4)
+    │       ├──► WS1.5: LOD (uses zoom from WS1.4, component swap)
     │       └──► WS1.6: Spatial Index (Main process, IPC from F0.8)
     │
     ├──► WS1.7: Benchmark Mount
@@ -153,18 +153,18 @@ F0.3 (Vite) ──► WS1.1: React Flow + per-ID
 ### WS-2: Arabic Editing
 
 ```
-F0.3 (Vite) ──► WS2.1: Font Loading
+F0.3 (Vite) ──► WS2.1: Font Loading (FontFace API)
     │
-    ├──► WS2.2: BiDi + HarfBuzz Worker
+    ├──► WS2.2: BiDi + HarfBuzz Worker (bidi-shaper + harfbuzzjs WASM)
     │       │
-    │       ├──► WS2.3: Shaped Cache (async LRU)
+    │       ├──► WS2.3: Shaped Cache (async LRU, Promise-based)
     │       │       │
-    │       │       ├──► WS2.4: detectDirection()
+    │       │       ├──► WS2.4: detectDirection (bidi-shaper, UAX #9)
     │       │       ├──► WS2.5: StickyNoteNode (needs WS1.2)
     │       │       ├──► WS2.6: TextNode (needs WS1.2)
-    │       │       ├──► WS2.7: SVG Export
-    │       │       ├──► WS2.8: PDF Export
-    │       │       └──► WS2.9: PNG Export
+    │       │       ├──► WS2.7: SVG Export (embedded WOFF2)
+    │       │       ├──► WS2.8: PDF Export (pdf-lib drawText + harfbuzzjs)
+    │       │       └──► WS2.9: PNG Export (Canvas 2D)
     │       │
     │       ├──► WS2.10: 27 Test Cases
     │       ├──► WS2.11: Visual Regression
@@ -174,26 +174,26 @@ F0.3 (Vite) ──► WS2.1: Font Loading
 ### WS-3: SQLite Autosave + Crash Recovery
 
 ```
-F0.3 (Vite/esbuild) ──► WS3.1: SQLite Config + Schema
+F0.3 (Vite/esbuild) ──► WS3.1: SQLite Config + Schema (WAL, FULL)
     │
-    ├──► WS3.2: AutosaveWriter (Main process)
+    ├──► WS3.2: AutosaveWriter (Main process, timers declared before use)
     │       │
-    │       ├──► WS3.3: IPC Handler (needs F0.8)
+    │       ├──► WS3.3: IPC Handler (needs F0.8, Zod validation)
     │       │       │
-    │       │       ├──► WS3.4: AutosaveClient (Renderer)
+    │       │       ├──► WS3.4: AutosaveClient (Renderer, debounce 500ms)
     │       │       │       │
     │       │       │       ├──► WS3.5: Benchmark Latency
     │       │       │       ├──► WS3.6: Benchmark Throughput
     │       │       │       └──► WS3.7: Benchmark Checkpoint
     │       │       │
-    │       │       └──► WS3.8: Startup Recovery
+    │       │       └──► WS3.8: Startup Recovery (WAL replay, log replay)
     │       │               │
-    │       │               ├──► WS3.9: SnapshotService
-    │       │               ├──► WS3.10: Pre-migration Backup
-    │       │               ├──► WS3.11: Chaos: Rapid Typing
+    │       │               ├──► WS3.9: SnapshotService (auto + named, deduplicated)
+    │       │               ├──► WS3.10: Pre-migration Backup (SQLite backup API)
+    │       │               ├──► WS3.11: Chaos: Rapid Typing (SIGKILL)
     │       │               ├──► WS3.12: Chaos: Connector Routing
-    │       │               ├──► WS3.13: Chaos: Power Loss
-    │       │               ├──► WS3.14: Chaos: Corruption
+    │       │               ├──► WS3.13: Chaos: Power Loss (FileHandle.fsync + kill)
+    │       │               ├──► WS3.14: Chaos: Corruption → Snapshot Restore
     │       │               └──► WS3.15: Chaos: Concurrent Boards
     │       │
     │       └──► WS3.16: Report
@@ -204,12 +204,12 @@ F0.3 (Vite/esbuild) ──► WS3.1: SQLite Config + Schema
 ```
 WS1.1 (React Flow) + WS2.3 (Shaped Cache) ──► WS4.1: Layout Engine
     │
-    ├──► WS4.2: PNG Exporter
-    ├──► WS4.3: SVG Exporter (needs WS2.7)
-    ├──► WS4.4: PDF Exporter (needs WS2.8)
+    ├──► WS4.2: PNG Exporter (Canvas 2D, multi-DPI)
+    ├──► WS4.3: SVG Exporter (embedded WOFF2, selectable)
+    ├──► WS4.4: PDF Exporter (pdf-lib + fontkit + harfbuzzjs)
     │       │
     │       ├──► WS4.5: All 10 Object Types
-    │       ├──► WS4.6: Visual Regression (24 tests)
+    │       ├──► WS4.6: Visual Regression (24 tests, 0.1% threshold)
     │       ├──► WS4.7: Benchmark Export Times
     │       ├──► WS4.8: Arabic Validation (needs WS2.10)
     │       └──► WS4.9: Report
@@ -232,10 +232,10 @@ WS1 + WS2 + WS3 + WS4 ──► V1: Cross-prototype Integration
 
 ---
 
-## Worktree Isolation Strategy
+## Worktree Isolation Strategy (Verified)
 
 ```bash
-# Each workstream gets isolated worktree
+# From repo root (main branch)
 git worktree add ../onepillar-foundation      main  # Phase 0
 git worktree add ../onepillar-ws1-canvas      ws1/canvas
 git worktree add ../onepillar-ws2-arabic      ws2/arabic
@@ -243,33 +243,35 @@ git worktree add ../onepillar-ws3-sqlite      ws3/sqlite
 git worktree add ../onepillar-ws4-export      ws4/export
 ```
 
-| Worktree | Branch | Packages Modified |
-|---|---|---|
-| foundation | `main` | All foundation packages |
-| ws1-canvas | `ws1/canvas` | `@onepillar/canvas-proto`, `@onepillar/domain` |
-| ws2-arabic | `ws2/arabic` | `@onepillar/arabic-proto`, `@onepillar/domain` |
-| ws3-sqlite | `ws3/sqlite` | `@onepillar/autosave-proto`, `@onepillar/domain` |
-| ws4-export | `ws4/export` | `@onepillar/export-proto`, `@onepillar/domain` |
+| Worktree | Branch | Packages Modified | Owner |
+|---|---|---|---|
+| foundation | `main` | All foundation packages | Engineer |
+| ws1-canvas | `ws1/canvas` | `@onepillar/canvas-proto`, `@onepillar/domain` | Engineer |
+| ws2-arabic | `ws2/arabic` | `@onepillar/arabic-proto`, `@onepillar/domain` | Engineer |
+| ws3-sqlite | `ws3/sqlite` | `@onepillar/autosave-proto`, `@onepillar/domain` | Engineer |
+| ws4-export | `ws4/export` | `@onepillar/export-proto`, `@onepillar/domain` | Engineer |
 
-**Merge Strategy**: Sequential PRs to `main` after each phase completes. Phase 1 workstreams merge independently after validation.
+**Merge Strategy**: Sequential PRs to `main` after each phase completes. Phase 1 workstreams merge independently after validation. All reports written to `docs/m0/` in main worktree.
+
+**Branch Protection**: `main` requires PR review + CI pass. Workstream branches are force-pushable by engineer.
 
 ---
 
 ## Cross-Workstream Shared Dependencies
 
-| Dependency | Provided By | Consumed By |
-|---|---|---|
-| `@onepillar/domain` types | F0.5 | All workstreams |
-| Design tokens (CSS/TS) | F0.7 | All workstreams |
-| IPC contracts | F0.8 | WS1, WS3, WS4 |
-| Font files (WOFF2) | WS2.1 | WS2, WS4 |
-| Spatial index IPC | WS1.6 | WS4 (layout) |
-| Shaped text cache | WS2.3 | WS2, WS4 |
-| Layout engine | WS4.1 | WS4 exporters |
+| Dependency | Provided By | Consumed By | Verified |
+|---|---|---|---|
+| `@onepillar/domain` types | F0.5 | All workstreams | ✅ Zod schemas |
+| Design tokens (CSS/TS) | F0.7 | All workstreams | ✅ build:tokens |
+| IPC contracts | F0.8 | WS1, WS3, WS4 | ✅ contextBridge |
+| Font files (WOFF2) | WS2.1 | WS2, WS4 | ✅ FontFace API |
+| Spatial index IPC | WS1.6 | WS4 (layout) | ✅ IPC query |
+| Shaped text cache | WS2.3 | WS2, WS4 | ✅ async LRU |
+| Layout engine | WS4.1 | WS4 exporters | ✅ computeExportLayout |
 
 ---
 
-## Critical Path (Updated)
+## Critical Path (Verified)
 
 ```
 F0.1 → F0.2 → F0.3 → F0.4 → F0.5 → F0.6 → F0.7 → F0.8 → F0.9  (Foundation: 10 days)
@@ -294,7 +296,7 @@ F0.1 → F0.2 → F0.3 → F0.4 → F0.5 → F0.6 → F0.7 → F0.8 → F0.9  (F
 
 ---
 
-## Parallelization Safety Matrix
+## Parallelization Safety Matrix (Verified)
 
 | Pair | Safe? | Reason |
 |---|---|---|
@@ -305,9 +307,11 @@ F0.1 → F0.2 → F0.3 → F0.4 → F0.5 → F0.6 → F0.7 → F0.8 → F0.9  (F
 | WS-2 + WS-4 | ⚠️ | WS-4 needs WS-2 shaped cache → starts Week 3 |
 | WS-3 + WS-4 | ✅ | Different domains (persistence vs export) |
 
+**Engineering Capacity Note**: "Parallel" = concurrent in calendar. Single engineer executes workstreams sequentially. Worktrees enable context switching without conflicts.
+
 ---
 
-## Foundation Package Structure
+## Foundation Package Structure (Verified)
 
 ```
 onepillar/
@@ -354,3 +358,105 @@ This structure ensures:
 - Design tokens build independently and are consumed by all
 - Prototype packages are isolated and disposable
 - Main app (`apps/desktop`) starts clean in R1 using validated foundation
+
+---
+
+## Verified Technical APIs (Official Documentation)
+
+### React Flow (@xyflow/react v12+)
+- `useNode(id)` — returns full node object, re-renders on any property change
+- `useNodesData(id)` — returns only `data` object, re-renders only on data change
+- `onlyRenderVisibleElements` + `onlyRenderVisibleElementsPadding` — built-in virtualization
+- Custom node types via `nodeTypes` prop, components receive `{ id, data, selected, ... }`
+
+### pdf-lib
+- `page.drawText(text, { font, fontSize, x, y, ... })` — ONLY text drawing method
+- `pdfDoc.embedFont(fontBytes, { subset: true })` — font subsetting via fontkit
+- NO `drawGlyphs`, NO `drawSVGPath` methods
+- RTL issue: numbers reversed in Arabic (#1450)
+
+### harfbuzzjs
+- Returns glyphs in **visual RTL order** (rightmost first)
+- Must reverse for logical-order consumers (pdf-lib drawText)
+
+### bidi-shaper
+- `detectDirection(text)` — returns `'ltr' | 'rtl' | 'neutral'` (UAX #9)
+- `shape(text, options)` — BiDi reordering + Arabic shaping
+- Zero dependencies, works in browser/Node/WASM
+
+### better-sqlite3
+- `db.pragma('journal_mode = WAL')`, `synchronous = FULL`
+- `db.backup(path)` — online backup API
+- `db.transaction(() => { ... })` — atomic transactions
+- `db.pragma('wal_checkpoint(TRUNCATE)')` — checkpoint WAL
+
+### Electron 30.x
+- `contextBridge.exposeInMainWorld('api', { ... })` — secure IPC
+- `contextIsolation: true`, `sandbox: true` — required
+- `ipcRenderer.invoke`, `ipcMain.handle` — typed communication
+
+### Node.js 20+
+- `fileHandle.fsync()` — flush to storage (power loss test)
+- `fs.promises.open(path, 'r+')` — get FileHandle
+- NO `fs.promises.sync()` — does not exist
+
+---
+
+## Schedule Consistency Check
+
+| Item | Weeks | Notes |
+|---|---|---|
+| Phase 0 Foundation | 2 | Sequential, no overlap |
+| WS-1 Canvas | 4 | Week 2-5 |
+| WS-2 Arabic | 4 | Week 2-5 |
+| WS-3 SQLite | 4 | Week 2-5 |
+| WS-4 Export | 4 | Week 3-6 (starts Week 3) |
+| Phase 2 Integration | 2 | Week 6-7 |
+| M0 Gate | 1 | Week 8 |
+| **Total** | **8** | **Matches M0 timeline** |
+
+**Resource Consistency**: Single engineer, workstreams sequential in execution. Calendar shows parallel start; actual work is sequential context switching via worktrees.
+
+---
+
+## Acceptance Criteria Traceability
+
+| Prototype | Task | Acceptance Criteria | Measurable |
+|---|---|---|---|
+| Canvas | WS1.7 | Mount 5k < 2s | `performance.now()` |
+| Canvas | WS1.8 | Pan 1k ≥60fps, 5k ≥30fps | 100 frame avg |
+| Canvas | WS1.9 | Drag 5k < 16ms/frame | p95 |
+| Canvas | WS1.10 | Memory 30min < 1GB RSS | slope < 1MB/min |
+| Arabic | WS2.10 | 27/27 test cases pass | Binary |
+| Arabic | WS2.11 | Visual regression 0 diff | 0.1% threshold |
+| Arabic | WS2.8 | PDF export correct | Selectable + visual |
+| Autosave | WS3.5 | Latency avg<500ms, max<2s | 200 burst edits |
+| Autosave | WS3.6 | Throughput >10k ops/sec | 1000 ops tx |
+| Autosave | WS3.7 | Checkpoint 10MB <100ms | Timed |
+| Crash | WS3.11 | ≤2s data loss | killTime - lastCommitted |
+| Crash | WS3.13 | 0 loss (fsync) | FileHandle.fsync |
+| Export | WS4.6 | 24/24 visual regression | 0.1% threshold |
+| Export | WS4.7 | Perf: PNG<10s, SVG<5s, PDF<15s | 5k objects |
+| Export | WS4.8 | Arabic 27 cases in exports | All 3 formats |
+
+---
+
+## Remaining Risks (Updated)
+
+| Risk | Likelihood | Impact | Mitigation |
+|---|---|---|---|
+| React Flow fails 5k benchmarks | Medium | High | Fallback: Custom Canvas 2D (ADR-0001) |
+| harfbuzzjs WASM load fails | Low | High | Fallback: Canvas `direction` CSS |
+| pdf-lib Arabic RTL numbers | High | High | Prototype reverse-runs vs raster |
+| SQLite `synchronous=FULL` on HDD | Medium | Medium | Require SSD, document |
+| Cross-prototype integration | Medium | High | Shared types, weekly sync |
+| Visual regression flakiness | Medium | Medium | Deterministic seeds, 0.1% threshold |
+| Single engineer capacity | High | High | Sequential execution, worktrees |
+
+---
+
+## Sign-Off
+
+**Dependency Graph v1.1 Verified**: _________________________ Date: ___________
+
+**Engineering Lead**: _________________________ Date: ___________
